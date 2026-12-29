@@ -1,0 +1,18 @@
+{
+  "name": "GST BillKit \u2014 Calculator & Invoice",
+  "short_name": "GST BillKit",
+  "description": "Free minimal GST Calculator & Quick Invoice Generator for India.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#18181b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

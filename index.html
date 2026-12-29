@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#18181b" />
+  <meta name="description" content="Free minimal GST Calculator & Quick Invoice Generator for India." />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <title>GST BillKit — Minimal GST Calculator & Invoice Generator</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --ink: #09090b;
+      --ink-muted: #52525b;
+      --ink-subtle: #a1a1aa;
+      --border: #e4e4e7;
+      --accent: #059669;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Calm minimal inputs */
+    .field {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8125rem;
+      line-height: 1.25rem;
+      color: #09090b;
+      background-color: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 0.5rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .field::placeholder { color: #a1a1aa; }
+    .field:hover { border-color: #d4d4d8; }
+    .field:focus {
+      outline: none;
+      border-color: #18181b;
+      box-shadow: 0 0 0 3px rgba(24, 24, 27, 0.06);
+    }
+
+    .label {
+      display: block;
+      font-size: 0.6875rem;
+      font-weight: 500;
+      color: #71717a;
+      margin-bottom: 0.25rem;
+      letter-spacing: 0.01em;
+    }
+
+    /* Segmented control */
+    .seg-wrap {
+      display: inline-flex;
+      background-color: #f4f4f5;
+      padding: 3px;
+      border-radius: 0.625rem;
+      border: 1px solid #e4e4e7;
+    }
+    .seg-btn {
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.45rem;
+      color: #52525b;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .seg-btn:hover { color: #09090b; }
+    .seg-btn.active {
+      background-color: #ffffff;
+      color: #09090b;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(9, 9, 11, 0.06);
+    }
+
+    /* Tabs */
+    .tab-active {
+      background-color: #ffffff;
+      color: #09090b;
+      box-shadow: 0 1px 2px rgba(9, 9, 11, 0.07);
+    }
+    .tab-inactive {
+      color: #71717a;
+    }
+    .tab-inactive:hover { color: #09090b; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(72px);
+      opacity: 0;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 60;
+      pointer-events: none;
+    }
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Minimal A4 Invoice Paper */
+    #invoice-paper {
+      background: #ffffff;
+      border: 1px solid #e4e4e7;
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03), 0 8px 24px rgba(9, 9, 11, 0.03);
+    }
+
+    @media print {
+      @page { margin: 12mm; size: A4; }
+      body { background: #ffffff !important; }
+      .no-print { display: none !important; }
+      main { padding: 0 !important; max-width: 100% !important; }
+      #tab-calculator { display: none !important; }
+      #tab-invoice { display: block !important; }
+      #invoice-grid { display: block !important; }
+      #invoice-preview-wrapper { width: 100% !important; max-width: 100% !important; margin: 0 !important; }
+      #invoice-paper {
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+      }
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+
+    /* Accordion */
+    details > summary { list-style: none; cursor: pointer; }
+    details > summary::-webkit-details-marker { display: none; }
+    details[open] summary .chev { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Minimal Thin Header -->
+  <header class="no-print sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-zinc-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-zinc-900 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="receipt-indian-rupee" class="w-4 h-4"></i>
+        </div>
+        <span class="text-sm font-semibold tracking-tight text-zinc-900 truncate">GST BillKit</span>
+        <span class="hidden sm:inline-block text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-500 border border-zinc-200">Free</span>
+      </div>
+
+      <nav class="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70 shrink-0" role="tablist">
+        <button id="btn-tab-calc" type="button" class="tab-active px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+          <span>GST Calculator</span>
+        </button>
+        <button id="btn-tab-inv" type="button" class="tab-inactive px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          <span>Invoice Maker</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+    <!-- ==================== TAB 1: GST CALCULATOR ==================== -->
+    <section id="tab-calculator" class="max-w-2xl mx-auto space-y-6">
+      <div class="space-y-1">
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">GST Calculator</h1>
+        <p class="text-sm text-zinc-500">Clean, instant tax breakdown for Indian GST slabs — no sign-up needed.</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 space-y-6 shadow-[0_1px_2px_rgba(9,9,11,0.03)]">
+        <!-- Mode Segmented Control -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="seg-wrap w-full sm:w-auto grid grid-cols-2 sm:inline-flex">
+            <button id="calc-mode-add" type="button" class="seg-btn active">+ Add GST (Exclusive)</button>
+            <button id="calc-mode-remove" type="button" class="seg-btn">− Remove GST (Inclusive)</button>
+          </div>
+          <div class="seg-wrap">
+            <button id="calc-tax-intra" type="button" class="seg-btn active">CGST + SGST</button>
+            <button id="calc-tax-inter" type="button" class="seg-btn">IGST</button>
+          </div>
+        </div>
+
+        <!-- Amount Input -->
+        <div class="space-y-2">
+          <label for="calc-amount" id="calc-amount-label" class="label">Base Amount (INR)</label>
+          <div class="relative">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg font-medium">₹</span>
+            <input id="calc-amount" type="number" min="0" step="any" value="1000" placeholder="0.00"
+              class="w-full pl-9 pr-4 py-3 text-2xl font-semibold tracking-tight tabular text-zinc-900 bg-white border border-zinc-200 rounded-lg focus:outline-none focus:border-zinc-900 focus:ring-4 focus:ring-zinc-900/5 transition" />
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-[11px] text-zinc-400 mr-1">Quick:</span>
+            <button type="button" data-quick-amt="500" class="quick-amt px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition">₹500</button>
+            <button type="button" data-quick-amt="1000" class="quick-amt px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition">₹1,000</button>
+            <button type="button" data-quick-amt="2500" class="quick-amt px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition">₹2,500</button>
+            <button type="button" data-quick-amt="5000" class="quick-amt px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition">₹5,000</button>
+            <button type="button" data-quick-amt="10000" class="quick-amt px-2 py-1 text-xs font-medium rounded-md border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 transition">₹10,000</button>
+          </div>
+        </div>
+
+        <!-- GST Slab Selector -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="label mb-0">GST Rate</span>
+            <label class="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+              <span>Custom</span>
+              <input id="calc-custom-rate" type="number" min="0" max="100" step="0.1" value="18"
+                class="w-16 px-2 py-1 text-xs font-medium tabular text-right border border-zinc-200 rounded-md focus:outline-none focus:border-zinc-900" />
+              <span>%</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            <button type="button" data-rate="0" class="rate-btn py-2 rounded-lg text-xs sm:text-sm font-medium border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition tabular">0%</button>
+            <button type="button" data-rate="5" class="rate-btn py-2 rounded-lg text-xs sm:text-sm font-medium border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition tabular">5%</button>
+            <button type="button" data-rate="12" class="rate-btn py-2 rounded-lg text-xs sm:text-sm font-medium border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition tabular">12%</button>
+            <button type="button" data-rate="18" class="rate-btn py-2 rounded-lg text-xs sm:text-sm font-semibold border border-zinc-900 bg-zinc-900 text-white transition tabular">18%</button>
+            <button type="button" data-rate="28" class="rate-btn py-2 rounded-lg text-xs sm:text-sm font-medium border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition tabular">28%</button>
+          </div>
+        </div>
+
+        <!-- Calm Crisp Breakdown -->
+        <div class="border-t border-zinc-100 pt-5 space-y-4">
+          <div class="grid grid-cols-3 gap-3 sm:gap-4">
+            <div class="p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/70">
+              <p class="text-[11px] font-medium text-zinc-500">Taxable Value</p>
+              <p id="res-base" class="text-base sm:text-lg font-semibold text-zinc-900 tabular mt-1">₹1,000.00</p>
+            </div>
+            <div class="p-3.5 rounded-lg bg-zinc-50 border border-zinc-200/70">
+              <p id="res-gst-label" class="text-[11px] font-medium text-zinc-500">Total GST (18%)</p>
+              <p id="res-gst" class="text-base sm:text-lg font-semibold text-zinc-900 tabular mt-1">₹180.00</p>
+            </div>
+            <div class="p-3.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
+              <p class="text-[11px] font-medium text-emerald-700">Final Total</p>
+              <p id="res-total" class="text-base sm:text-lg font-bold text-emerald-700 tabular mt-1">₹1,180.00</p>
+            </div>
+          </div>
+
+          <div id="res-split-row" class="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 px-1 tabular">
+            <span>CGST (9%): <strong class="text-zinc-900 font-semibold">₹90.00</strong></span>
+            <span>SGST (9%): <strong class="text-zinc-900 font-semibold">₹90.00</strong></span>
+          </div>
+
+          <!-- Hairline Distribution Bar -->
+          <div class="space-y-1.5">
+            <div class="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden flex">
+              <div id="bar-base" class="h-full bg-zinc-900 transition-all duration-300" style="width: 84.7%"></div>
+              <div id="bar-gst" class="h-full bg-emerald-500 transition-all duration-300" style="width: 15.3%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-zinc-400 tabular">
+              <span>Base <span id="pct-base">84.7%</span></span>
+              <span>Tax <span id="pct-gst">15.3%</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <button id="btn-copy-calc" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-zinc-200 bg-white text-zinc-800 text-sm font-medium hover:bg-zinc-50 transition">
+            <i data-lucide="copy" class="w-4 h-4 text-zinc-500"></i>
+            <span>Copy Summary</span>
+          </button>
+          <button id="btn-send-to-invoice" type="button" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-zinc-900 text-white text-sm font-medium hover:bg-zinc-800 transition">
+            <span>Add to Invoice</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INVOICE GENERATOR ==================== -->
+    <section id="tab-invoice" class="hidden space-y-5">
+      <!-- Action Toolbar -->
+      <div class="no-print flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl font-semibold tracking-tight text-zinc-900">Invoice Maker</h1>
+          <p class="text-xs text-zinc-500">Auto-splits CGST+SGST or IGST based on state. Print clean watermark-free PDFs.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-new-invoice" type="button" class="px-3 py-2 rounded-lg border border-zinc-200 bg-white text-zinc-600 text-xs font-medium hover:bg-zinc-50 hover:text-zinc-900 transition flex items-center gap-1.5">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>New</span>
+          </button>
+          <button id="btn-copy-wa" type="button" class="px-3 py-2 rounded-lg border border-zinc-200 bg-white text-zinc-800 text-xs font-medium hover:bg-zinc-50 transition flex items-center gap-1.5">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span>Copy WhatsApp</span>
+          </button>
+          <button id="btn-print-invoice" type="button" class="px-3.5 py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Print / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="invoice-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- LEFT: MODULAR EDITOR -->
+        <div class="no-print lg:col-span-5 space-y-3">
+          <!-- Document Type & Logo -->
+          <div class="bg-white rounded-xl border border-zinc-200 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex-1">
+                <label for="doc-type" class="label">Document Type</label>
+                <select id="doc-type" class="field font-medium">
+                  <option value="Tax Invoice">Tax Invoice (GST)</option>
+                  <option value="Bill of Supply">Bill of Supply (Non-GST)</option>
+                  <option value="Proforma Invoice">Proforma Invoice / Estimate</option>
+                </select>
+              </div>
+              <div class="shrink-0">
+                <span class="label">Logo</span>
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-xs font-medium text-zinc-700 cursor-pointer transition">
+                  <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+                  <span id="logo-btn-text">Upload</span>
+                  <input id="biz-logo-input" type="file" accept="image/*" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div id="logo-preview-bar" class="hidden items-center justify-between bg-zinc-50 border border-zinc-200 rounded-lg px-2.5 py-1.5 text-xs">
+              <span class="text-zinc-600 truncate">Logo attached</span>
+              <button id="btn-remove-logo" type="button" class="text-zinc-400 hover:text-rose-600 font-medium">Remove</button>
+            </div>
+          </div>
+
+          <!-- Your Business (Auto-saved) -->
+          <details open class="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+            <summary class="px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-900 bg-white hover:bg-zinc-50/70 transition">
+              <span class="flex items-center gap-2">
+                <i data-lucide="building-2" class="w-3.5 h-3.5 text-zinc-400"></i>
+                From (Your Business)
+                <span class="text-[10px] font-normal text-emerald-600">Saved locally</span>
+              </span>
+              <i data-lucide="chevron-down" class="chev w-4 h-4 text-zinc-400 transition-transform"></i>
+            </summary>
+            <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-zinc-100">
+              <div>
+                <label for="biz-name" class="label">Business / Freelancer Name</label>
+                <input id="biz-name" type="text" placeholder="e.g. Sharma Electronics" class="field" />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="biz-gstin" class="label">GSTIN (Optional)</label>
+                  <input id="biz-gstin" type="text" placeholder="18ABCDE1234F1Z5" class="field uppercase tabular" />
+                </div>
+                <div>
+                  <label for="biz-phone" class="label">Phone</label>
+                  <input id="biz-phone" type="tel" placeholder="+91 98765 43210" class="field tabular" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="biz-state" class="label">Your State</label>
+                  <select id="biz-state" class="field"></select>
+                </div>
+                <div>
+                  <label for="biz-address" class="label">City / Street</label>
+                  <input id="biz-address" type="text" placeholder="GS Road, Guwahati" class="field" />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- Bill To & Meta -->
+          <details open class="bg-white rounded-xl border border-zinc-200 overflow-hidden">
+            <summary class="px-4 py-3 flex items-center justify-between text-xs font-semibold text-zinc-900 bg-white hover:bg-zinc-50/70 transition">
+              <span class="flex items-center gap-2">
+                <i data-lucide="user" class="w-3.5 h-3.5 text-zinc-400"></i>
+                Bill To & Invoice Details
+              </span>
+              <i data-lucide="chevron-down" class="chev w-4 h-4 text-zinc-400 transition-transform"></i>
+            </summary>
+            <div class="px-4 pb-4 pt-1 space-y-2.5 border-t border-zinc-100">
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label for="inv-no" class="label">Invoice #</label>
+                  <input id="inv-no" type="text" class="field tabular font-medium" />
+                </div>
+                <div>
+                  <label for="inv-date" class="label">Date</label>
+                  <input id="inv-date" type="date" class="field tabular" />
+                </div>
+                <div>
+                  <label for="inv-due-date" class="label">Due Date</label>
+                  <input id="inv-due-date" type="date" class="field tabular" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="cust-name" class="label">Client / Customer</label>
+                  <input id="cust-name" type="text" placeholder="Walk-in Customer" class="field" />
+                </div>
+                <div>
+                  <label for="cust-phone" class="label">WhatsApp / Phone</label>
+                  <input id="cust-phone" type="tel" placeholder="9876543210" class="field tabular" />
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="cust-state" class="label">Place of Supply (State)</label>
+                  <select id="cust-state" class="field"></select>
+                </div>
+                <div>
+                  <label for="cust-gstin" class="label">Client GSTIN (Optional)</label>
+                  <input id="cust-gstin" type="text" placeholder="Optional" class="field uppercase tabular" />
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-zinc-100">
+                <span class="text-[11px] font-medium text-zinc-500">Tax Type <span id="tax-auto-badge" class="ml-1 text-[10px] text-emerald-600 font-medium">Auto</span></span>
+                <div class="seg-wrap">
+                  <button id="inv-tax-intra" type="button" class="seg-btn active py-1 px-2.5">CGST + SGST</button>
+                  <button id="inv-tax-inter" type="button" class="seg-btn py-1 px-2.5">IGST</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- Line Items -->
+          <div class="bg-white rounded-xl border border-zinc-200 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-900 flex items-center gap-2">
+                <i data-lucide="layers" class="w-3.5 h-3.5 text-zinc-400"></i>
+                Line Items
+              </span>
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-500 cursor-pointer select-none">
+                  <input id="toggle-hsn" type="checkbox" class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" />
+                  <span>HSN/SAC</span>
+                </label>
+                <button id="btn-add-item" type="button" class="text-xs font-medium text-zinc-900 hover:bg-zinc-100 bg-zinc-50 border border-zinc-200 px-2.5 py-1 rounded-md flex items-center gap-1 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Item
+                </button>
+              </div>
+            </div>
+            <div id="items-editor-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Adjustments & Payment -->
+          <div class="bg-white rounded-xl border border-zinc-200 p-4 space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="inv-discount" class="label">Discount (₹)</label>
+                <input id="inv-discount" type="number" min="0" step="any" value="0" class="field tabular" />
+              </div>
+              <div>
+                <label for="inv-upi" class="label">UPI ID (Optional)</label>
+                <input id="inv-upi" type="text" placeholder="name@upi" class="field" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1">
+              <label class="inline-flex items-center gap-2 text-xs text-zinc-600 cursor-pointer select-none">
+                <input id="toggle-roundoff" type="checkbox" checked class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" />
+                <span>Round off total to nearest ₹1</span>
+              </label>
+              <label class="inline-flex items-center gap-2 text-xs text-zinc-600 cursor-pointer select-none">
+                <input id="toggle-words" type="checkbox" checked class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900" />
+                <span>Amount in words</span>
+              </label>
+            </div>
+            <div>
+              <label for="inv-note" class="label">Notes / Terms</label>
+              <textarea id="inv-note" rows="2" placeholder="Thank you for your business!" class="field"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: CLEAN A4 PRINTABLE PREVIEW -->
+        <div id="invoice-preview-wrapper" class="lg:col-span-7 space-y-3 lg:sticky lg:top-20">
+          <div id="invoice-paper" class="p-6 sm:p-10 text-zinc-900 space-y-7">
+            <!-- Header -->
+            <div class="flex flex-wrap justify-between items-start gap-4 pb-6 border-b border-zinc-200">
+              <div class="flex items-start gap-3.5 max-w-sm">
+                <img id="prev-logo" src="" alt="Business Logo" class="hidden w-12 h-12 rounded-lg object-contain border border-zinc-200 bg-white p-1 shrink-0" />
+                <div class="space-y-1">
+                  <h2 id="prev-biz-name" class="text-lg font-bold tracking-tight text-zinc-900 leading-snug">Your Business Name</h2>
+                  <p id="prev-biz-address" class="text-xs text-zinc-500 leading-relaxed"></p>
+                  <p class="text-xs text-zinc-600 tabular flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span id="prev-biz-phone-wrap" class="hidden">Ph: <span id="prev-biz-phone"></span></span>
+                    <span id="prev-biz-gstin-wrap" class="hidden">GSTIN: <strong id="prev-biz-gstin" class="font-semibold text-zinc-900"></strong></span>
+                  </p>
+                </div>
+              </div>
+
+              <div class="text-left sm:text-right space-y-1 shrink-0">
+                <p id="prev-doc-type" class="text-xs font-bold uppercase tracking-[0.14em] text-zinc-900">Tax Invoice</p>
+                <p class="text-xs text-zinc-500 tabular">No. <strong id="prev-inv-no" class="font-semibold text-zinc-900">INV-001</strong></p>
+                <p class="text-xs text-zinc-500 tabular">Date: <span id="prev-inv-date" class="text-zinc-800 font-medium">--</span></p>
+                <p id="prev-due-wrap" class="hidden text-xs text-zinc-500 tabular">Due: <span id="prev-due-date" class="text-zinc-800 font-medium">--</span></p>
+              </div>
+            </div>
+
+            <!-- Parties -->
+            <div class="grid grid-cols-2 gap-4 text-xs">
+              <div class="space-y-1">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Bill To</p>
+                <p id="prev-cust-name" class="text-sm font-semibold text-zinc-900">Walk-in Customer</p>
+                <p id="prev-cust-phone" class="text-zinc-500 tabular"></p>
+                <p id="prev-cust-gstin" class="hidden text-zinc-600 tabular"></p>
+              </div>
+              <div class="text-right space-y-1">
+                <p class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Place of Supply</p>
+                <p id="prev-cust-state" class="text-zinc-800 font-medium">Assam</p>
+                <p id="prev-tax-mode-label" class="text-[11px] text-zinc-400">Intra-state (CGST + SGST)</p>
+              </div>
+            </div>
+
+            <!-- Items Table -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs tabular">
+                <thead>
+                  <tr class="border-y border-zinc-200 text-zinc-500 text-[11px] uppercase tracking-wider">
+                    <th class="py-2.5 pr-2 font-medium w-8">#</th>
+                    <th class="py-2.5 px-2 font-medium">Description</th>
+                    <th id="th-hsn" class="hidden py-2.5 px-2 font-medium text-right">HSN/SAC</th>
+                    <th class="py-2.5 px-2 font-medium text-right">Qty</th>
+                    <th class="py-2.5 px-2 font-medium text-right">Rate</th>
+                    <th id="th-gst" class="py-2.5 px-2 font-medium text-right">GST</th>
+                    <th class="py-2.5 pl-2 font-medium text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody id="prev-items-tbody" class="divide-y divide-zinc-100"></tbody>
+              </table>
+            </div>
+
+            <!-- Summary & Payment -->
+            <div class="flex flex-col sm:flex-row justify-between gap-6 pt-2">
+              <div class="space-y-3 text-xs max-w-xs">
+                <div id="prev-words-wrap" class="space-y-0.5">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Amount in Words</p>
+                  <p id="prev-words" class="text-zinc-700 font-medium leading-relaxed"></p>
+                </div>
+                <div id="prev-upi-box" class="hidden inline-block px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200">
+                  <p class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Pay via UPI</p>
+                  <p id="prev-upi" class="font-semibold text-zinc-900 mt-0.5 tabular"></p>
+                </div>
+                <p id="prev-note" class="text-zinc-500 leading-relaxed"></p>
+              </div>
+
+              <div class="w-full sm:w-64 space-y-2 text-xs tabular shrink-0">
+                <div class="flex justify-between text-zinc-500">
+                  <span>Taxable Subtotal</span>
+                  <span id="prev-subtotal" class="font-medium text-zinc-900">₹0.00</span>
+                </div>
+                <div id="prev-cgst-row" class="flex justify-between text-zinc-500">
+                  <span>CGST</span>
+                  <span id="prev-cgst" class="font-medium text-zinc-900">₹0.00</span>
+                </div>
+                <div id="prev-sgst-row" class="flex justify-between text-zinc-500">
+                  <span>SGST</span>
+                  <span id="prev-sgst" class="font-medium text-zinc-900">₹0.00</span>
+                </div>
+                <div id="prev-igst-row" class="hidden flex justify-between text-zinc-500">
+                  <span>IGST</span>
+                  <span id="prev-igst" class="font-medium text-zinc-900">₹0.00</span>
+                </div>
+                <div id="prev-discount-row" class="hidden flex justify-between text-emerald-700">
+                  <span>Discount</span>
+                  <span id="prev-discount" class="font-medium">-₹0.00</span>
+                </div>
+                <div id="prev-roundoff-row" class="hidden flex justify-between text-zinc-400">
+                  <span>Round Off</span>
+                  <span id="prev-roundoff">₹0.00</span>
+                </div>
+                <div class="flex justify-between items-baseline border-t border-zinc-900 pt-2.5 mt-2">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-zinc-900">Total</span>
+                  <span id="prev-grand-total" class="text-lg font-bold text-zinc-900">₹0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quiet Footer -->
+            <div class="pt-6 border-t border-zinc-100 flex items-center justify-between text-[10px] text-zinc-400">
+              <span>This is a computer-generated invoice.</span>
+              <span>Authorised Signatory</span>
+            </div>
+          </div>
+
+          <!-- Optional Direct WhatsApp Button -->
+          <div class="no-print flex items-center justify-between px-1">
+            <span class="text-[11px] text-zinc-400">No watermark • Saved locally in your browser</span>
+            <a id="btn-open-wa" href="#" target="_blank" rel="noopener noreferrer"
+              class="hidden items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span>Send on WhatsApp</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast -->
+  <div id="toast" class="toast bg-zinc-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2">
+    <i data-lucide="check" class="w-3.5 h-3.5 text-emerald-400"></i>
+    <span id="toast-msg">Copied</span>
+  </div>
+
+  <footer class="no-print max-w-6xl mx-auto px-4 sm:px-6 py-8 border-t border-zinc-200/70 mt-8 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+    <span>GST BillKit — Free, private, runs entirely in your browser.</span>
+    <span>No login required</span>
+  </footer>
+
+  <script>
+    const INDIAN_STATES = [
+      'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+      'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu & Kashmir',
+      'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra',
+      'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry', 'Punjab',
+      'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+      'Uttarakhand', 'West Bengal', 'Chandigarh'
+    ];
+
+    // ---------- Helpers ----------
+    function fmtINR(num) {
+      const n = Number.isFinite(num) ? num : 0;
+      return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function numberToIndianWords(amount) {
+      const num = Math.floor(Math.abs(amount));
+      if (num === 0) return 'Zero Rupees Only';
+      const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+        'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+      function twoDigits(n) {
+        if (n < 20) return ones[n];
+        return tens[Math.floor(n / 10)] + (n % 10 ? ' ' + ones[n % 10] : '');
+      }
+      function threeDigits(n) {
+        const h = Math.floor(n / 100);
+        const r = n % 100;
+        return (h ? ones[h] + ' Hundred' + (r ? ' ' : '') : '') + (r ? twoDigits(r) : '');
+      }
+
+      const crore = Math.floor(num / 10000000);
+      const lakh = Math.floor((num % 10000000) / 100000);
+      const thousand = Math.floor((num % 100000) / 1000);
+      const rest = num % 1000;
+
+      const parts = [];
+      if (crore) parts.push(threeDigits(crore) + ' Crore');
+      if (lakh) parts.push(twoDigits(lakh) + ' Lakh');
+      if (thousand) parts.push(twoDigits(thousand) + ' Thousand');
+      if (rest) parts.push(threeDigits(rest));
+
+      const paise = Math.round((Math.abs(amount) - num) * 100);
+      let res = 'Rupees ' + parts.join(' ');
+      if (paise > 0) res += ' and ' + twoDigits(paise) + ' Paise';
+      return res + ' Only';
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg || 'Copied'))
+          .catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || 'Copied');
+      } catch (e) {
+        showToast('Could not copy automatically.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function safeLoad(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) { return fallback; }
+    }
+
+    function safeSave(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+
+    // ---------- Populate State Dropdowns ----------
+    function populateStateSelect(id) {
+      const sel = document.getElementById(id);
+      sel.innerHTML = INDIAN_STATES.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+    populateStateSelect('biz-state');
+    populateStateSelect('cust-state');
+
+    // ---------- State ----------
+    const state = {
+      activeTab: 'calculator',
+      calc: {
+        mode: 'add',
+        amount: 1000,
+        rate: 18,
+        taxType: 'intra',
+        lastBase: 1000,
+        lastGst: 180,
+        lastTotal: 1180
+      },
+      invoice: {
+        docType: 'Tax Invoice',
+        bizName: 'Sharma Electronics',
+        bizGstin: '',
+        bizPhone: '',
+        bizState: 'Assam',
+        bizAddress: 'GS Road, Guwahati',
+        logoDataUrl: '',
+        invNo: 'INV-001',
+        invDate: new Date().toISOString().split('T')[0],
+        dueDate: '',
+        custName: 'Walk-in Customer',
+        custPhone: '',
+        custState: 'Assam',
+        custGstin: '',
+        taxType: 'intra',
+        taxAuto: true,
+        showHsn: false,
+        roundOff: true,
+        showWords: true,
+        discount: 0,
+        upi: '',
+        note: 'Thank you for your business!',
+        items: [
+          { id: 1, name: 'Product / Service Item', hsn: '', qty: 1, rate: 1000, gst: 18 }
+        ]
+      }
+    };
+
+    const savedBiz = safeLoad('gst_billkit_biz_v2', safeLoad('gst_billkit_biz', null));
+    if (savedBiz) {
+      state.invoice.bizName = savedBiz.bizName || state.invoice.bizName;
+      state.invoice.bizGstin = savedBiz.bizGstin || '';
+      state.invoice.bizPhone = savedBiz.bizPhone || '';
+      state.invoice.bizState = savedBiz.bizState || state.invoice.bizState;
+      state.invoice.bizAddress = savedBiz.bizAddress || state.invoice.bizAddress;
+      state.invoice.upi = savedBiz.upi || '';
+      state.invoice.logoDataUrl = savedBiz.logoDataUrl || '';
+      state.invoice.custState = state.invoice.bizState;
+    }
+
+    // ---------- Tabs ----------
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const calcSec = document.getElementById('tab-calculator');
+      const invSec = document.getElementById('tab-invoice');
+      const btnCalc = document.getElementById('btn-tab-calc');
+      const btnInv = document.getElementById('btn-tab-inv');
+      if (tab === 'calculator') {
+        calcSec.classList.remove('hidden');
+        invSec.classList.add('hidden');
+        btnCalc.className = 'tab-active px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5';
+        btnInv.className = 'tab-inactive px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5';
+      } else {
+        calcSec.classList.add('hidden');
+        invSec.classList.remove('hidden');
+        btnInv.className = 'tab-active px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5';
+        btnCalc.className = 'tab-inactive px-3 py-1.5 rounded-md text-xs font-medium transition flex items-center gap-1.5';
+        renderInvoiceEditorItems();
+        renderInvoicePreview();
+      }
+    }
+
+    document.getElementById('btn-tab-calc').addEventListener('click', () => switchTab('calculator'));
+    document.getElementById('btn-tab-inv').addEventListener('click', () => switchTab('invoice'));
+
+    // ---------- Calculator Logic ----------
+    function renderCalc() {
+      const amt = Math.max(0, parseFloat(state.calc.amount) || 0);
+      const rate = Math.max(0, Math.min(100, parseFloat(state.calc.rate) || 0));
+      let base = 0, gst = 0, total = 0;
+
+      if (state.calc.mode === 'add') {
+        base = amt;
+        gst = base * (rate / 100);
+        total = base + gst;
+        document.getElementById('calc-amount-label').textContent = 'Base Amount (INR)';
+        document.getElementById('calc-mode-add').className = 'seg-btn active';
+        document.getElementById('calc-mode-remove').className = 'seg-btn';
+      } else {
+        total = amt;
+        base = rate === 0 ? total : total / (1 + rate / 100);
+        gst = total - base;
+        document.getElementById('calc-amount-label').textContent = 'Total Amount incl. GST (INR)';
+        document.getElementById('calc-mode-remove').className = 'seg-btn active';
+        document.getElementById('calc-mode-add').className = 'seg-btn';
+      }
+
+      state.calc.lastBase = base;
+      state.calc.lastGst = gst;
+      state.calc.lastTotal = total;
+
+      document.getElementById('res-base').textContent = fmtINR(base);
+      document.getElementById('res-gst-label').textContent = `Total GST (${rate}%)`;
+      document.getElementById('res-gst').textContent = fmtINR(gst);
+      document.getElementById('res-total').textContent = fmtINR(total);
+
+      const splitRow = document.getElementById('res-split-row');
+      if (state.calc.taxType === 'intra') {
+        document.getElementById('calc-tax-intra').className = 'seg-btn active';
+        document.getElementById('calc-tax-inter').className = 'seg-btn';
+        const halfRate = +(rate / 2).toFixed(2);
+        splitRow.innerHTML = `<span>CGST (${halfRate}%): <strong class="text-zinc-900 font-semibold">${fmtINR(gst / 2)}</strong></span><span>SGST (${halfRate}%): <strong class="text-zinc-900 font-semibold">${fmtINR(gst / 2)}</strong></span>`;
+      } else {
+        document.getElementById('calc-tax-inter').className = 'seg-btn active';
+        document.getElementById('calc-tax-intra').className = 'seg-btn';
+        splitRow.innerHTML = `<span>IGST (${rate}%): <strong class="text-zinc-900 font-semibold">${fmtINR(gst)}</strong></span><span class="text-zinc-400">Inter-state supply</span>`;
+      }
+
+      const basePct = total > 0 ? (base / total) * 100 : 100;
+      const gstPct = total > 0 ? (gst / total) * 100 : 0;
+      document.getElementById('bar-base').style.width = `${basePct.toFixed(1)}%`;
+      document.getElementById('bar-gst').style.width = `${gstPct.toFixed(1)}%`;
+      document.getElementById('pct-base').textContent = `${basePct.toFixed(1)}%`;
+      document.getElementById('pct-gst').textContent = `${gstPct.toFixed(1)}%`;
+
+      document.querySelectorAll('.rate-btn').forEach(btn => {
+        const bRate = parseFloat(btn.dataset.rate);
+        if (bRate === rate) {
+          btn.className = 'rate-btn py-2 rounded-lg text-xs sm:text-sm font-semibold border border-zinc-900 bg-zinc-900 text-white transition tabular';
+        } else {
+          btn.className = 'rate-btn py-2 rounded-lg text-xs sm:text-sm font-medium border border-zinc-200 text-zinc-700 hover:bg-zinc-50 transition tabular';
+        }
+      });
+    }
+
+    document.getElementById('calc-mode-add').addEventListener('click', () => { state.calc.mode = 'add'; renderCalc(); });
+    document.getElementById('calc-mode-remove').addEventListener('click', () => { state.calc.mode = 'remove'; renderCalc(); });
+    document.getElementById('calc-tax-intra').addEventListener('click', () => { state.calc.taxType = 'intra'; renderCalc(); });
+    document.getElementById('calc-tax-inter').addEventListener('click', () => { state.calc.taxType = 'inter'; renderCalc(); });
+    document.getElementById('calc-amount').addEventListener('input', (e) => { state.calc.amount = e.target.value; renderCalc(); });
+    document.getElementById('calc-custom-rate').addEventListener('input', (e) => { state.calc.rate = e.target.value; renderCalc(); });
+
+    document.querySelectorAll('.rate-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.calc.rate = parseFloat(btn.dataset.rate);
+        document.getElementById('calc-custom-rate').value = state.calc.rate;
+        renderCalc();
+      });
+    });
+
+    document.querySelectorAll('.quick-amt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.calc.amount = parseFloat(btn.dataset.quickAmt);
+        document.getElementById('calc-amount').value = state.calc.amount;
+        renderCalc();
+      });
+    });
+
+    document.getElementById('btn-copy-calc').addEventListener('click', () => {
+      const rate = parseFloat(state.calc.rate) || 0;
+      const taxLine = state.calc.taxType === 'intra'
+        ? `CGST (${rate/2}%): ${fmtINR(state.calc.lastGst / 2)}\nSGST (${rate/2}%): ${fmtINR(state.calc.lastGst / 2)}`
+        : `IGST (${rate}%): ${fmtINR(state.calc.lastGst)}`;
+      const txt = `GST Summary (${state.calc.mode === 'add' ? 'Exclusive' : 'Inclusive'})\nTaxable Value: ${fmtINR(state.calc.lastBase)}\n${taxLine}\nTotal GST: ${fmtINR(state.calc.lastGst)}\nFinal Total: ${fmtINR(state.calc.lastTotal)}`;
+      copyText(txt, 'Summary copied');
+    });
+
+    document.getElementById('btn-send-to-invoice').addEventListener('click', () => {
+      state.invoice.taxType = state.calc.taxType;
+      state.invoice.taxAuto = false;
+      const nextId = state.invoice.items.length ? Math.max(...state.invoice.items.map(i => i.id)) + 1 : 1;
+      const newRate = Number(state.calc.lastBase.toFixed(2));
+      if (state.invoice.items.length === 1 && state.invoice.items[0].name === 'Product / Service Item') {
+        state.invoice.items[0].rate = newRate;
+        state.invoice.items[0].gst = parseFloat(state.calc.rate) || 0;
+      } else {
+        state.invoice.items.push({ id: nextId, name: 'Item ' + nextId, hsn: '', qty: 1, rate: newRate, gst: parseFloat(state.calc.rate) || 0 });
+      }
+      switchTab('invoice');
+      showToast('Added to invoice');
+    });
+
+    // ---------- Invoice Logic ----------
+    function saveBizDetails() {
+      safeSave('gst_billkit_biz_v2', {
+        bizName: state.invoice.bizName,
+        bizGstin: state.invoice.bizGstin,
+        bizPhone: state.invoice.bizPhone,
+        bizState: state.invoice.bizState,
+        bizAddress: state.invoice.bizAddress,
+        upi: state.invoice.upi,
+        logoDataUrl: state.invoice.logoDataUrl
+      });
+    }
+
+    function autoDetectTaxType() {
+      if (!state.invoice.taxAuto) return;
+      state.invoice.taxType = (state.invoice.bizState === state.invoice.custState) ? 'intra' : 'inter';
+    }
+
+    function syncInvoiceInputsFromState() {
+      document.getElementById('doc-type').value = state.invoice.docType;
+      document.getElementById('biz-name').value = state.invoice.bizName;
+      document.getElementById('biz-gstin').value = state.invoice.bizGstin;
+      document.getElementById('biz-phone').value = state.invoice.bizPhone;
+      document.getElementById('biz-state').value = state.invoice.bizState;
+      document.getElementById('biz-address').value = state.invoice.bizAddress;
+      document.getElementById('inv-no').value = state.invoice.invNo;
+      document.getElementById('inv-date').value = state.invoice.invDate;
+      document.getElementById('inv-due-date').value = state.invoice.dueDate;
+      document.getElementById('cust-name').value = state.invoice.custName;
+      document.getElementById('cust-phone').value = state.invoice.custPhone;
+      document.getElementById('cust-state').value = state.invoice.custState;
+      document.getElementById('cust-gstin').value = state.invoice.custGstin;
+      document.getElementById('toggle-hsn').checked = state.invoice.showHsn;
+      document.getElementById('toggle-roundoff').checked = state.invoice.roundOff;
+      document.getElementById('toggle-words').checked = state.invoice.showWords;
+      document.getElementById('inv-discount').value = state.invoice.discount;
+      document.getElementById('inv-upi').value = state.invoice.upi;
+      document.getElementById('inv-note').value = state.invoice.note;
+      updateLogoUI();
+    }
+
+    function updateLogoUI() {
+      const bar = document.getElementById('logo-preview-bar');
+      const img = document.getElementById('prev-logo');
+      const btnText = document.getElementById('logo-btn-text');
+      if (state.invoice.logoDataUrl) {
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+        img.src = state.invoice.logoDataUrl;
+        img.classList.remove('hidden');
+        btnText.textContent = 'Change';
+      } else {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        img.classList.add('hidden');
+        btnText.textContent = 'Upload';
+      }
+    }
+
+    document.getElementById('biz-logo-input').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 1024 * 1024) {
+        showToast('Please use an image under 1 MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        state.invoice.logoDataUrl = reader.result;
+        saveBizDetails();
+        updateLogoUI();
+        showToast('Logo added');
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('btn-remove-logo').addEventListener('click', () => {
+      state.invoice.logoDataUrl = '';
+      document.getElementById('biz-logo-input').value = '';
+      saveBizDetails();
+      updateLogoUI();
+      showToast('Logo removed');
+    });
+
+    function renderInvoiceEditorItems() {
+      const container = document.getElementById('items-editor-list');
+      container.innerHTML = '';
+      const isNonGst = state.invoice.docType === 'Bill of Supply';
+
+      state.invoice.items.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-lg bg-zinc-50 border border-zinc-200/80 space-y-2';
+        row.innerHTML = `
+          <div class="flex items-center gap-2">
+            <input type="text" data-id="${item.id}" data-field="name" value="${escapeHtml(item.name)}" placeholder="Item or service description"
+              class="inv-item-input field font-medium flex-1" />
+            <button type="button" data-remove-id="${item.id}" class="inv-remove-btn p-1.5 text-zinc-400 hover:text-rose-600 transition shrink-0" title="Remove item">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="grid ${state.invoice.showHsn ? 'grid-cols-4' : 'grid-cols-3'} gap-2">
+            ${state.invoice.showHsn ? `
+            <div>
+              <label class="label">HSN/SAC</label>
+              <input type="text" data-id="${item.id}" data-field="hsn" value="${escapeHtml(item.hsn || '')}" placeholder="9983"
+                class="inv-item-input field tabular" />
+            </div>` : ''}
+            <div>
+              <label class="label">Qty</label>
+              <input type="number" min="0" step="any" data-id="${item.id}" data-field="qty" value="${item.qty}"
+                class="inv-item-input field tabular" />
+            </div>
+            <div>
+              <label class="label">Rate (₹)</label>
+              <input type="number" min="0" step="any" data-id="${item.id}" data-field="rate" value="${item.rate}"
+                class="inv-item-input field tabular" />
+            </div>
+            <div>
+              <label class="label">${isNonGst ? 'Tax' : 'GST %'}</label>
+              <select data-id="${item.id}" data-field="gst" ${isNonGst ? 'disabled' : ''}
+                class="inv-item-input field tabular ${isNonGst ? 'opacity-50' : ''}">
+                ${[0, 5, 12, 18, 28].map(r => `<option value="${r}" ${Number(item.gst) === r ? 'selected' : ''}>${r}%</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      if (window.lucide) lucide.createIcons();
+
+      container.querySelectorAll('.inv-item-input').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const id = parseInt(e.target.dataset.id, 10);
+          const field = e.target.dataset.field;
+          const item = state.invoice.items.find(i => i.id === id);
+          if (!item) return;
+          if (field === 'name' || field === 'hsn') item[field] = e.target.value;
+          else item[field] = parseFloat(e.target.value) || 0;
+          renderInvoicePreview();
+        });
+      });
+
+      container.querySelectorAll('.inv-remove-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = parseInt(btn.dataset.removeId, 10);
+          if (state.invoice.items.length <= 1) {
+            showToast('At least one item is required');
+            return;
+          }
+          state.invoice.items = state.invoice.items.filter(i => i.id !== id);
+          renderInvoiceEditorItems();
+          renderInvoicePreview();
+        });
+      });
+    }
+
+    function computeInvoiceTotals() {
+      const isNonGst = state.invoice.docType === 'Bill of Supply';
+      let subtotal = 0;
+      let totalTax = 0;
+      state.invoice.items.forEach(item => {
+        const lineSub = (parseFloat(item.qty) || 0) * (parseFloat(item.rate) || 0);
+        const gstRate = isNonGst ? 0 : (parseFloat(item.gst) || 0);
+        subtotal += lineSub;
+        totalTax += lineSub * (gstRate / 100);
+      });
+      const discount = Math.max(0, parseFloat(state.invoice.discount) || 0);
+      const rawTotal = Math.max(0, subtotal + totalTax - discount);
+      const roundedTotal = state.invoice.roundOff ? Math.round(rawTotal) : rawTotal;
+      const roundDiff = roundedTotal - rawTotal;
+      return { subtotal, totalTax, discount, rawTotal, roundDiff, grandTotal: roundedTotal, isNonGst };
+    }
+
+    function buildWhatsAppText() {
+      const { subtotal, totalTax, discount, roundDiff, grandTotal, isNonGst } = computeInvoiceTotals();
+      let lines = [
+        `*${state.invoice.bizName || state.invoice.docType}*`,
+        state.invoice.bizGstin ? `GSTIN: ${state.invoice.bizGstin}` : '',
+        `${state.invoice.docType} #${state.invoice.invNo || 'INV-001'} | ${state.invoice.invDate}`,
+        `Customer: ${state.invoice.custName || 'Walk-in Customer'}`,
+        `--------------------`
+      ].filter(Boolean);
+
+      state.invoice.items.forEach((item, idx) => {
+        const lineSub = (parseFloat(item.qty) || 0) * (parseFloat(item.rate) || 0);
+        const gst = isNonGst ? 0 : (parseFloat(item.gst) || 0);
+        const lineTot = lineSub * (1 + gst / 100);
+        lines.push(`${idx + 1}. ${item.name || 'Item'} (${item.qty} x ₹${item.rate}${isNonGst ? '' : ', GST ' + gst + '%'}) = ${fmtINR(lineTot)}`);
+      });
+
+      lines.push(`--------------------`);
+      lines.push(`Subtotal: ${fmtINR(subtotal)}`);
+      if (!isNonGst) {
+        if (state.invoice.taxType === 'intra') {
+          lines.push(`CGST: ${fmtINR(totalTax / 2)}`);
+          lines.push(`SGST: ${fmtINR(totalTax / 2)}`);
+        } else {
+          lines.push(`IGST: ${fmtINR(totalTax)}`);
+        }
+      }
+      if (discount > 0) lines.push(`Discount: -${fmtINR(discount)}`);
+      if (state.invoice.roundOff && Math.abs(roundDiff) > 0.004) {
+        lines.push(`Round Off: ${roundDiff >= 0 ? '+' : ''}${fmtINR(roundDiff)}`);
+      }
+      lines.push(`*Total: ${fmtINR(grandTotal)}*`);
+      if (state.invoice.upi) lines.push(`Pay via UPI: ${state.invoice.upi}`);
+      if (state.invoice.note) lines.push(`\n${state.invoice.note}`);
+      return lines.join('\n');
+    }
+
+    function renderInvoicePreview() {
+      const inv = state.invoice;
+      const { subtotal, totalTax, discount, roundDiff, grandTotal, isNonGst } = computeInvoiceTotals();
+
+      document.getElementById('prev-doc-type').textContent = inv.docType;
+      document.getElementById('prev-biz-name').textContent = inv.bizName || 'Your Business Name';
+      document.getElementById('prev-biz-address').textContent = [inv.bizAddress, inv.bizState].filter(Boolean).join(', ');
+
+      const phWrap = document.getElementById('prev-biz-phone-wrap');
+      if (inv.bizPhone) {
+        phWrap.classList.remove('hidden');
+        document.getElementById('prev-biz-phone').textContent = inv.bizPhone;
+      } else phWrap.classList.add('hidden');
+
+      const gstWrap = document.getElementById('prev-biz-gstin-wrap');
+      if (inv.bizGstin) {
+        gstWrap.classList.remove('hidden');
+        document.getElementById('prev-biz-gstin').textContent = inv.bizGstin.toUpperCase();
+      } else gstWrap.classList.add('hidden');
+
+      document.getElementById('prev-inv-no').textContent = inv.invNo || 'INV-001';
+      document.getElementById('prev-inv-date').textContent = inv.invDate || '--';
+      const dueWrap = document.getElementById('prev-due-wrap');
+      if (inv.dueDate) {
+        dueWrap.classList.remove('hidden');
+        document.getElementById('prev-due-date').textContent = inv.dueDate;
+      } else dueWrap.classList.add('hidden');
+
+      document.getElementById('prev-cust-name').textContent = inv.custName || 'Walk-in Customer';
+      document.getElementById('prev-cust-phone').textContent = inv.custPhone ? `Ph: ${inv.custPhone}` : '';
+      const cGst = document.getElementById('prev-cust-gstin');
+      if (inv.custGstin) {
+        cGst.classList.remove('hidden');
+        cGst.textContent = `GSTIN: ${inv.custGstin.toUpperCase()}`;
+      } else cGst.classList.add('hidden');
+
+      document.getElementById('prev-cust-state').textContent = inv.custState || inv.bizState;
+      document.getElementById('prev-tax-mode-label').textContent = isNonGst
+        ? 'No GST applicable'
+        : (inv.taxType === 'intra' ? 'Intra-state (CGST + SGST)' : 'Inter-state (IGST)');
+
+      document.getElementById('th-hsn').classList.toggle('hidden', !inv.showHsn);
+      document.getElementById('th-gst').classList.toggle('hidden', isNonGst);
+
+      const tbody = document.getElementById('prev-items-tbody');
+      tbody.innerHTML = '';
+      inv.items.forEach((item, idx) => {
+        const qty = parseFloat(item.qty) || 0;
+        const rate = parseFloat(item.rate) || 0;
+        const gst = isNonGst ? 0 : (parseFloat(item.gst) || 0);
+        const lineSub = qty * rate;
+        const lineTotal = lineSub * (1 + gst / 100);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-3 pr-2 text-zinc-400">${idx + 1}</td>
+          <td class="py-3 px-2 font-medium text-zinc-900">${escapeHtml(item.name || 'Item')}</td>
+          ${inv.showHsn ? `<td class="py-3 px-2 text-right text-zinc-500">${escapeHtml(item.hsn || '—')}</td>` : ''}
+          <td class="py-3 px-2 text-right text-zinc-700">${qty}</td>
+          <td class="py-3 px-2 text-right text-zinc-700">${fmtINR(rate)}</td>
+          ${isNonGst ? '' : `<td class="py-3 px-2 text-right text-zinc-500">${gst}%</td>`}
+          <td class="py-3 pl-2 text-right font-semibold text-zinc-900">${fmtINR(lineTotal)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('prev-subtotal').textContent = fmtINR(subtotal);
+
+      const intraBtn = document.getElementById('inv-tax-intra');
+      const interBtn = document.getElementById('inv-tax-inter');
+      document.getElementById('tax-auto-badge').classList.toggle('hidden', !inv.taxAuto);
+
+      if (isNonGst) {
+        document.getElementById('prev-cgst-row').classList.add('hidden');
+        document.getElementById('prev-sgst-row').classList.add('hidden');
+        document.getElementById('prev-igst-row').classList.add('hidden');
+      } else if (inv.taxType === 'intra') {
+        intraBtn.className = 'seg-btn active py-1 px-2.5';
+        interBtn.className = 'seg-btn py-1 px-2.5';
+        document.getElementById('prev-cgst-row').classList.remove('hidden');
+        document.getElementById('prev-sgst-row').classList.remove('hidden');
+        document.getElementById('prev-igst-row').classList.add('hidden');
+        document.getElementById('prev-cgst').textContent = fmtINR(totalTax / 2);
+        document.getElementById('prev-sgst').textContent = fmtINR(totalTax / 2);
+      } else {
+        interBtn.className = 'seg-btn active py-1 px-2.5';
+        intraBtn.className = 'seg-btn py-1 px-2.5';
+        document.getElementById('prev-cgst-row').classList.add('hidden');
+        document.getElementById('prev-sgst-row').classList.add('hidden');
+        document.getElementById('prev-igst-row').classList.remove('hidden');
+        document.getElementById('prev-igst').textContent = fmtINR(totalTax);
+      }
+
+      if (discount > 0) {
+        document.getElementById('prev-discount-row').classList.remove('hidden');
+        document.getElementById('prev-discount').textContent = '-' + fmtINR(discount);
+      } else {
+        document.getElementById('prev-discount-row').classList.add('hidden');
+      }
+
+      const roRow = document.getElementById('prev-roundoff-row');
+      if (inv.roundOff && Math.abs(roundDiff) > 0.004) {
+        roRow.classList.remove('hidden');
+        document.getElementById('prev-roundoff').textContent = (roundDiff >= 0 ? '+' : '') + fmtINR(roundDiff);
+      } else roRow.classList.add('hidden');
+
+      document.getElementById('prev-grand-total').textContent = fmtINR(grandTotal);
+
+      const wordsWrap = document.getElementById('prev-words-wrap');
+      if (inv.showWords) {
+        wordsWrap.classList.remove('hidden');
+        document.getElementById('prev-words').textContent = numberToIndianWords(grandTotal);
+      } else wordsWrap.classList.add('hidden');
+
+      const upiBox = document.getElementById('prev-upi-box');
+      if (inv.upi) {
+        upiBox.classList.remove('hidden');
+        document.getElementById('prev-upi').textContent = inv.upi;
+      } else upiBox.classList.add('hidden');
+
+      document.getElementById('prev-note').textContent = inv.note || '';
+
+      const waBtn = document.getElementById('btn-open-wa');
+      const digits = (inv.custPhone || '').replace(/\D/g, '');
+      if (digits.length >= 10) {
+        const phone = digits.length === 10 ? '91' + digits : digits;
+        waBtn.href = `https://wa.me/${phone}?text=${encodeURIComponent(buildWhatsAppText())}`;
+        waBtn.classList.remove('hidden');
+        waBtn.classList.add('inline-flex');
+      } else {
+        waBtn.classList.add('hidden');
+        waBtn.classList.remove('inline-flex');
+      }
+    }
+
+    // Bind fields
+    const fieldMap = [
+      ['doc-type', 'docType', false, true],
+      ['biz-name', 'bizName', true, false],
+      ['biz-gstin', 'bizGstin', true, false],
+      ['biz-phone', 'bizPhone', true, false],
+      ['biz-state', 'bizState', true, false],
+      ['biz-address', 'bizAddress', true, false],
+      ['inv-no', 'invNo', false, false],
+      ['inv-date', 'invDate', false, false],
+      ['inv-due-date', 'dueDate', false, false],
+      ['cust-name', 'custName', false, false],
+      ['cust-phone', 'custPhone', false, false],
+      ['cust-state', 'custState', false, false],
+      ['cust-gstin', 'custGstin', false, false],
+      ['inv-discount', 'discount', false, false],
+      ['inv-upi', 'upi', true, false],
+      ['inv-note', 'note', false, false]
+    ];
+    fieldMap.forEach(([elId, key, shouldSave, reRenderEditor]) => {
+      const ev = (key === 'docType' || key === 'bizState' || key === 'custState') ? 'change' : 'input';
+      document.getElementById(elId).addEventListener(ev, (e) => {
+        state.invoice[key] = key === 'discount' ? (parseFloat(e.target.value) || 0) : e.target.value;
+        if (key === 'bizState' || key === 'custState') {
+          state.invoice.taxAuto = true;
+          autoDetectTaxType();
+        }
+        if (shouldSave) saveBizDetails();
+        if (reRenderEditor) renderInvoiceEditorItems();
+        renderInvoicePreview();
+      });
+    });
+
+    document.getElementById('toggle-hsn').addEventListener('change', (e) => {
+      state.invoice.showHsn = e.target.checked;
+      renderInvoiceEditorItems();
+      renderInvoicePreview();
+    });
+    document.getElementById('toggle-roundoff').addEventListener('change', (e) => {
+      state.invoice.roundOff = e.target.checked;
+      renderInvoicePreview();
+    });
+    document.getElementById('toggle-words').addEventListener('change', (e) => {
+      state.invoice.showWords = e.target.checked;
+      renderInvoicePreview();
+    });
+
+    document.getElementById('inv-tax-intra').addEventListener('click', () => {
+      state.invoice.taxType = 'intra';
+      state.invoice.taxAuto = false;
+      renderInvoicePreview();
+    });
+    document.getElementById('inv-tax-inter').addEventListener('click', () => {
+      state.invoice.taxType = 'inter';
+      state.invoice.taxAuto = false;
+      renderInvoicePreview();
+    });
+
+    document.getElementById('btn-add-item').addEventListener('click', () => {
+      const nextId = state.invoice.items.length ? Math.max(...state.invoice.items.map(i => i.id)) + 1 : 1;
+      state.invoice.items.push({ id: nextId, name: '', hsn: '', qty: 1, rate: 0, gst: 18 });
+      renderInvoiceEditorItems();
+      renderInvoicePreview();
+    });
+
+    document.getElementById('btn-copy-wa').addEventListener('click', () => {
+      copyText(buildWhatsAppText(), 'WhatsApp bill copied');
+    });
+
+    document.getElementById('btn-print-invoice').addEventListener('click', () => {
+      window.print();
+    });
+
+    document.getElementById('btn-new-invoice').addEventListener('click', () => {
+      state.invoice.invNo = 'INV-' + String(Math.floor(100 + Math.random() * 900));
+      state.invoice.invDate = new Date().toISOString().split('T')[0];
+      state.invoice.dueDate = '';
+      state.invoice.custName = 'Walk-in Customer';
+      state.invoice.custPhone = '';
+      state.invoice.custGstin = '';
+      state.invoice.discount = 0;
+      state.invoice.items = [{ id: 1, name: 'Product / Service Item', hsn: '', qty: 1, rate: 0, gst: 18 }];
+      syncInvoiceInputsFromState();
+      renderInvoiceEditorItems();
+      renderInvoicePreview();
+      showToast('Started a new invoice');
+    });
+
+    // Init
+    syncInvoiceInputsFromState();
+    autoDetectTaxType();
+    renderCalc();
+    renderInvoiceEditorItems();
+    renderInvoicePreview();
+    if (window.lucide) lucide.createIcons();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
